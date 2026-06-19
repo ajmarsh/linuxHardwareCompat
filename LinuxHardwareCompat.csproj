@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>LinuxHardwareCompat</AssemblyName>
+    <RootNamespace>LinuxHardwareCompat</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <Optimize>true</Optimize>
+    <Deterministic>true</Deterministic>
+
+    <!-- Assembly metadata shown in Properties > Details -->
+    <AssemblyTitle>Linux Hardware Compatibility Checker</AssemblyTitle>
+    <AssemblyDescription>Scans Windows Device Manager and reports Linux driver compatibility for each hardware device.</AssemblyDescription>
+    <AssemblyCompany>ajmarsh</AssemblyCompany>
+    <AssemblyProduct>LinuxHardwareCompat</AssemblyProduct>
+    <AssemblyCopyright>Copyright © 2026 ajmarsh</AssemblyCopyright>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+</Project>

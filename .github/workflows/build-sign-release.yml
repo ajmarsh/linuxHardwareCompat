@@ -1,0 +1,124 @@
+name: Build, Sign & Release
+
+on:
+  push:
+    tags:
+      - 'v*'          # trigger on version tags like v1.0.0
+  workflow_dispatch:  # allow manual runs from the Actions tab
+
+permissions:
+  id-token: write     # required by SignPath to verify the workflow
+  contents: write     # required to create GitHub Releases
+
+jobs:
+  # ── Job 1: Build ────────────────────────────────────────────────────────────
+  build:
+    name: Build
+    runs-on: windows-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'   # SDK for building; targets net48 via csproj
+
+      - name: Restore & Build
+        run: dotnet build LinuxHardwareCompat.csproj --configuration Release
+
+      - name: Locate exe
+        id: find_exe
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter LinuxHardwareCompat.exe |
+                 Where-Object { $_.FullName -match 'Release' } |
+                 Select-Object -First 1
+          Write-Host "Found: $($exe.FullName)"
+          echo "exe_path=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+
+      # Stage the exe alone in a flat folder so SignPath gets a clean artifact
+      - name: Stage artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force staging | Out-Null
+          Copy-Item "${{ steps.find_exe.outputs.exe_path }}" staging\LinuxHardwareCompat.exe
+
+      - name: Upload unsigned artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinuxHardwareCompat-unsigned
+          path: staging\LinuxHardwareCompat.exe
+          retention-days: 5
+
+  # ── Job 2: Sign via SignPath ─────────────────────────────────────────────────
+  sign:
+    name: Sign (SignPath)
+    needs: build
+    runs-on: ubuntu-latest   # SignPath action runs on any OS
+
+    steps:
+      - name: Submit signing request
+        id: sign
+        uses: SignPath/github-action-submit-signing-request@v1
+        with:
+          api-token:                    '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id:              '${{ vars.SIGNPATH_ORG_ID }}'
+          project-slug:                 'linuxhardwarecompat'
+          signing-policy-slug:          'release-signing'
+          artifact-configuration-slug:  'exe-authenticode'
+          github-artifact-id:           '${{ needs.build.outputs.artifact-id }}'
+          wait-for-completion:          true
+          output-artifact-directory:    signed
+
+      - name: Upload signed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinuxHardwareCompat-signed
+          path: signed/LinuxHardwareCompat.exe
+          retention-days: 30
+
+  # ── Job 3: GitHub Release ────────────────────────────────────────────────────
+  release:
+    name: Create Release
+    needs: sign
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')   # only on tag pushes
+
+    steps:
+      - name: Download signed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: LinuxHardwareCompat-signed
+          path: release
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 'Linux Hardware Compat ${{ github.ref_name }}'
+          body: |
+            ## Linux Hardware Compatibility Checker ${{ github.ref_name }}
+
+            Scans your Windows Device Manager and reports Linux driver compatibility
+            for every hardware device, then recommends the best Linux distributions
+            for your specific hardware.
+
+            ### How to use
+            1. Download `LinuxHardwareCompat.exe` below
+            2. Run it — no install needed
+            3. Click **Scan Hardware**
+
+            ### What it checks
+            - CPU, GPU, RAM, Storage, Network, Wi-Fi, Audio, Bluetooth, USB, and more
+            - Color-coded compatibility ratings (Excellent / Good / Moderate / Poor)
+            - Generates an [hw-probe](https://linux-hardware.org) compatible report
+            - Recommends Ubuntu, Linux Mint, Pop!_OS, Fedora, openSUSE, EndeavourOS
+
+            > **Signed with a trusted certificate** — no SmartScreen warning on download.
+          files: release/LinuxHardwareCompat.exe
+          draft: false
+          prerelease: false
