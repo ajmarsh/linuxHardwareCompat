@@ -617,6 +617,7 @@ namespace LinuxHardwareCompat
             StartPosition = FormStartPosition.CenterScreen;
             BackColor     = Color.FromArgb(245, 245, 248);
             Font          = new Font("Segoe UI", 9f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             BuildLayout();
         }
 

@@ -8,6 +8,7 @@
     <LangVersion>7.3</LangVersion>
     <Optimize>true</Optimize>
     <Deterministic>true</Deterministic>
+    <ApplicationIcon>tux.ico</ApplicationIcon>
 
     <!-- Assembly metadata shown in Properties > Details -->
     <AssemblyTitle>Linux Hardware Compatibility Checker</AssemblyTitle>
